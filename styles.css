@@ -187,7 +187,11 @@ svg {
   border: 1px solid var(--line);
 }
 
+/* Each language is a page, so the toggle is two links; they keep the pill buttons' box. */
 .lang__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 44px;
   min-height: 36px;
   border: 0;
@@ -196,14 +200,19 @@ svg {
   background: transparent;
   color: var(--muted);
   font: 600 13px var(--font-mono);
+  text-decoration: none;
   cursor: pointer;
 
-  &[aria-pressed="true"] {
+  &[aria-current="page"] {
     background: var(--accent);
     color: var(--bg);
   }
 
-  &:hover:not([aria-pressed="true"]) {
+  &:hover {
+    text-decoration: none;
+  }
+
+  &:hover:not([aria-current="page"]) {
     color: var(--text);
   }
 }
@@ -214,6 +223,17 @@ svg {
   display: flex;
   flex-direction: column;
   gap: var(--s4);
+}
+
+/* The <h1> holds the name line and the motto; each keeps the look it had as its own block. */
+.hero__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+
+  & > * {
+    display: block;
+  }
 }
 
 .hero__title {
@@ -557,6 +577,55 @@ svg {
   &:empty { display: none; }
 }
 
+/* ---------- Certifications ---------- */
+
+.certs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+/* One line per issuer: who and when on the left, the credentials on the right; stacked on a phone. */
+.cert {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  align-items: baseline;
+  gap: 4px var(--s4);
+}
+
+.cert__issuer {
+  font-weight: 600;
+}
+
+/* The issuer's logo, painted in the text colour through its shape, as tall as the line's letters. */
+.cert__logo {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: var(--s1);
+  vertical-align: -0.25em;
+  background: currentColor;
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+}
+
+.cert__logo--hackerrank { --logo: url("/assets/logos/hackerrank.svg"); }
+.cert__logo--talently { --logo: url("/assets/logos/talently.svg"); }
+.cert__logo--platzi { --logo: url("/assets/logos/platzi.svg"); }
+
+.cert__year {
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cert__names {
+  color: var(--muted);
+}
+
 /* ---------- Footer ---------- */
 
 .footer {
@@ -599,6 +668,7 @@ svg {
   .stack-xl { gap: var(--s12); }
   .card__date { margin-left: 0; width: 100%; }
   .trajectory__years span:nth-child(even) { display: none; }
+  .cert { grid-template-columns: 1fr; }
 }
 
 /* ---------- Motion ---------- */

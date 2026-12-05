@@ -1,0 +1,15 @@
+{
+  "name": "site-tools",
+  "private": true,
+  "description": "Builds the two language pages of the site from src/ and checks the served site",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "check": "node check-site.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.59.1",
+    "sharp": "^0.34.5"
+  }
+}
