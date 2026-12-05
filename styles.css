@@ -187,7 +187,11 @@ svg {
   border: 1px solid var(--line);
 }
 
+/* Each language is a page, so the toggle is two links; they keep the pill buttons' box. */
 .lang__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 44px;
   min-height: 36px;
   border: 0;
@@ -196,14 +200,19 @@ svg {
   background: transparent;
   color: var(--muted);
   font: 600 13px var(--font-mono);
+  text-decoration: none;
   cursor: pointer;
 
-  &[aria-pressed="true"] {
+  &[aria-current="page"] {
     background: var(--accent);
     color: var(--bg);
   }
 
-  &:hover:not([aria-pressed="true"]) {
+  &:hover {
+    text-decoration: none;
+  }
+
+  &:hover:not([aria-current="page"]) {
     color: var(--text);
   }
 }
@@ -214,6 +223,17 @@ svg {
   display: flex;
   flex-direction: column;
   gap: var(--s4);
+}
+
+/* The <h1> holds the name line and the motto; each keeps the look it had as its own block. */
+.hero__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+
+  & > * {
+    display: block;
+  }
 }
 
 .hero__title {
