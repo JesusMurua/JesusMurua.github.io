@@ -39,9 +39,11 @@
       if (document.documentElement.lang !== 'en' || saved === 'en') return;
       const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
       const prefersEs = saved === 'es' || languages.some((l) => String(l).toLowerCase().startsWith('es'));
-      // The Spanish page's path comes from its hreflang link above this script, so the path is written once.
+      // The Spanish page's path comes from its hreflang link above this script, so the path is written once; a link that
+      // names this same page must not send the visitor around in a loop.
       const es = document.querySelector('link[rel="alternate"][hreflang="es"]');
-      if (prefersEs && es) location.replace(new URL(es.href).pathname);
+      const target = es ? new URL(es.href).pathname : null;
+      if (prefersEs && target && target !== location.pathname) location.replace(target);
     })();
   </script>
 

@@ -189,14 +189,24 @@ async function readPages() {
   return read;
 }
 
-/** Where the page ended after `steps` ran in a fresh context with `locale`, as a path. */
+/**
+ * Where the page ended after `steps` ran in a fresh context with `locale`, as a path; or, when the page keeps
+ * navigating (a redirect to itself), `loop` with the count, never a crash that hides the other assertions.
+ */
 async function landing(locale, steps, init) {
   const ctx = await context({ locale });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
-  await steps(page);
-  await page.waitForTimeout(800);
-  const where = new URL(page.url()).pathname;
+  let navigations = 0;
+  page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) navigations++; });
+  let failed = null;
+  try {
+    await steps(page);
+    await page.waitForTimeout(800);
+  } catch (e) {
+    failed = String(e?.message ?? e).split('\n')[0];
+  }
+  const where = navigations > 6 ? `loop (${navigations} navigations)` : failed ?? new URL(page.url()).pathname;
   await ctx.close();
   return where;
 }
@@ -354,14 +364,16 @@ async function checkBrowser() {
     record('language-choice', 'en-US with English saved, to /es/', esStays === '/es/', `landed on ${esStays}`);
     const clickEn = await landing(LOCALES.es, async (page) => {
       await page.goto(served('/es/'));
-      await Promise.all([page.waitForURL((u) => u.pathname === '/'), page.click('.lang a[hreflang="en"]', { timeout: 5_000 })]);
-    }).catch((e) => `no EN link (${String(e.message).split('\n')[0]})`);
+      await Promise.all([page.waitForURL((u) => u.pathname === '/', { timeout: 10_000 }),
+        page.click('.lang a[hreflang="en"]', { timeout: 5_000 })]);
+    });
     record('language-choice', 'es-MX clicks EN on /es/', clickEn === '/', `landed on ${clickEn}`);
     const clickEs = await landing(LOCALES.en, async (page) => {
       await page.goto(served('/'));
-      await Promise.all([page.waitForURL((u) => u.pathname === '/es/'), page.click('.lang a[hreflang="es"]', { timeout: 5_000 })]);
+      await Promise.all([page.waitForURL((u) => u.pathname === '/es/', { timeout: 10_000 }),
+        page.click('.lang a[hreflang="es"]', { timeout: 5_000 })]);
       await page.goto(served('/'));
-    }).catch((e) => `no ES link (${String(e.message).split('\n')[0]})`);
+    });
     record('language-choice', 'en-US clicks ES, then opens /', clickEs === '/es/', `landed on ${clickEs}`);
   }
 
