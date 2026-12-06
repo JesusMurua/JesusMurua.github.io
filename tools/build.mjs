@@ -6,7 +6,8 @@
 // The sources:
 //   src/index.html   the markup, with the English copy. Every element whose text changes with the language carries
 //                    data-i18n="<key>" and holds only text; a tag whose content attribute changes carries
-//                    data-i18n-content="<key>". {{name}} marks a value the build fills in.
+//                    data-i18n-content="<key>", and an image whose alt changes carries data-i18n-alt="<key>".
+//                    {{name}} marks a value the build fills in.
 //   src/es.json      the Spanish copy, by the same keys. It must hold exactly the keys the markup uses.
 //   src/site.json    the site's address, the analytics token, the Search Console file, the person and their links:
 //                    the one place each of them is written.
@@ -17,7 +18,8 @@
 // tools/check-site.mjs renders again through render() and is red when a file on disk differs.
 //
 // A source that does not match the format is refused with the reason, never filled with a default: an element with
-// data-i18n that holds markup, a key one language has and the other lacks, a {{name}} the build does not know.
+// data-i18n that holds markup, a data-i18n-content or data-i18n-alt on a tag without exactly one such attribute, an
+// empty alt marked for translation, a key one language has and the other lacks, a {{name}} the build does not know.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +31,8 @@ const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\r
 const TEXT = /<([a-zA-Z][\w-]*)((?:\s[^>]*?)?)\sdata-i18n="([^"]+)"([^>]*)>([^<]*)<\/\1>/g;
 const CONTENT = /<[a-zA-Z][^>]*\sdata-i18n-content="([^"]+)"[^>]*>/g;
 const CONTENT_ATTR = /\scontent="([^"]*)"/g;
+const ALT = /<[a-zA-Z][^>]*\sdata-i18n-alt="([^"]+)"[^>]*>/g;
+const ALT_ATTR = /\salt="([^"]*)"/g;
 const BEACON = 'https://static.cloudflareinsights.com/beacon.min.js';
 
 const decode = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
@@ -42,7 +46,10 @@ function requireCount(source, pattern, times, what) {
   if (n !== times) throw new Error(`${what}: found ${n}, expected ${times}`);
 }
 
-/** The English copy, read from the markup: key → text. A key used twice must carry the same text both times. */
+/**
+ * The English copy, read from the markup: `en` is key → text, and `altKeys` the keys whose copy is an alt attribute.
+ * A key used twice must carry the same text both times.
+ */
 function english(template) {
   const en = {};
   const put = (key, value, where) => {
@@ -66,12 +73,26 @@ function english(template) {
     if (attrs.length !== 1) throw new Error(`data-i18n-content="${m[1]}" on a tag without exactly one content attribute`);
     put(m[1], decode(attrs[0][1]), 'content');
   }
-  return en;
+  // An image's description changes with the language too; an empty one would be translated into nothing.
+  const altKeys = new Set();
+  const declaredAlts = (template.match(/\sdata-i18n-alt="/g) || []).length;
+  let alts = 0;
+  for (const m of template.matchAll(ALT)) {
+    const attrs = [...m[0].matchAll(ALT_ATTR)];
+    if (attrs.length !== 1) throw new Error(`data-i18n-alt="${m[1]}" on a tag without exactly one alt attribute`);
+    if (!attrs[0][1].trim()) throw new Error(`data-i18n-alt="${m[1]}" on an empty alt`);
+    put(m[1], decode(attrs[0][1]), 'alt');
+    altKeys.add(m[1]);
+    alts++;
+  }
+  if (alts !== declaredAlts) throw new Error(`data-i18n-alt outside a tag the build can read: found ${declaredAlts}, read ${alts}`);
+  return { en, altKeys: [...altKeys] };
 }
 
-/** The markup with every data-i18n text and data-i18n-content attribute taken from `dict`. */
+/** The markup with every data-i18n text, data-i18n-content attribute and data-i18n-alt attribute taken from `dict`. */
 function translate(template, dict) {
   return template
+    .replace(ALT, (tag, key) => tag.replace(ALT_ATTR, () => ` alt="${escapeAttr(dict[key])}"`))
     .replace(TEXT, (all, tag, before, key, after, text) => {
       const lead = text.match(/^\s*/)[0];
       const trail = text.match(/\s*$/)[0];
@@ -109,7 +130,7 @@ function sources() {
   const config = JSON.parse(read('site.json'));
   if (!/^https:\/\/[^/]+\/$/.test(config.url)) throw new Error(`site.json url must be https://<host>/: ${config.url}`);
   const template = read('index.html');
-  const en = english(template);
+  const { en, altKeys } = english(template);
   const es = JSON.parse(read('es.json'));
   const missing = Object.keys(en).filter((k) => !(k in es));
   const extra = Object.keys(es).filter((k) => !(k in en));
@@ -118,7 +139,7 @@ function sources() {
       + `not in the markup: ${extra.join(', ') || 'none'}`);
   }
   for (const [k, v] of Object.entries(es)) if (typeof v !== 'string' || !v.trim()) throw new Error(`src/es.json "${k}" is empty`);
-  return { config, template, en, es, script: read('language.js').trim() };
+  return { config, template, en, es, altKeys, script: read('language.js').trim() };
 }
 
 /** One page: the template in `lang`, with its own address, its language link marked and its values filled in. */
@@ -190,10 +211,13 @@ export function render() {
   };
 }
 
-/** The copy of each language, key → plain text: English from the markup, Spanish from src/es.json. */
+/**
+ * The copy of each language, key → plain text: English from the markup, Spanish from src/es.json; and `altKeys`, the
+ * keys whose copy is an image's alt rather than text on the page.
+ */
 export function dictionaries() {
-  const { en, es } = sources();
-  return { en, es };
+  const { en, es, altKeys } = sources();
+  return { en, es, altKeys };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

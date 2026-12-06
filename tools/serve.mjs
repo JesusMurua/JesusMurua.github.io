@@ -16,6 +16,7 @@ const PORT = Number(i >= 0 ? process.argv[i + 1] : 8000);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown',
 };
 
@@ -30,6 +31,9 @@ http.createServer((req, res) => {
     file = path.join(abs, 'index.html');
   }
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404, { 'content-type': 'text/plain' }).end('404'); return; }
+  // Read whole, not streamed: a stream a browser abandons can keep the file open, and on Windows an open file cannot be
+  // replaced, so the next edit or build fails.
+  const body = fs.readFileSync(file);
   res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream' });
-  fs.createReadStream(file).pipe(res);
+  res.end(body);
 }).listen(PORT, () => console.log(`serving ${ROOT} at http://localhost:${PORT}/`));
