@@ -466,6 +466,92 @@ svg {
   }
 }
 
+/*
+ * Screens of a project inside its card: one wide on top, then two side by side. The two columns grow by their images'
+ * width-to-height ratios (1600×1000 and 880×1912), which gives both the same height. On a phone they become one strip.
+ */
+.gallery {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.4603fr);
+  align-items: start;
+  gap: var(--s2);
+
+  & img {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-lg);
+  }
+}
+
+.gallery__item {
+  display: block;
+  border-radius: var(--radius-lg);
+}
+
+.gallery__item--wide { grid-column: 1 / -1; }
+
+.gallery__count {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The viewer: one screen at its own size, as large as the window allows, with its three buttons under it. */
+.viewer {
+  max-width: min(1600px, 94vw);
+  max-height: 94vh;
+  margin: auto;
+  padding: var(--s2);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+
+  &::backdrop { background: rgb(0 0 0 / 0.85); }
+}
+
+.viewer__img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(94vh - 112px);
+  margin-inline: auto;
+  border-radius: var(--radius-md);
+}
+
+.viewer__bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}
+
+.viewer__button {
+  padding: var(--s1) var(--s2);
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+
+  &:hover { border-color: var(--accent); }
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -667,11 +753,42 @@ svg {
   body { font-size: 16px; }
   .stack-xl { gap: var(--s12); }
   .card__date { margin-left: 0; width: 100%; }
+  /* One strip: each screen a slide of 85% so the next one shows, snapped to the centre; it scrolls inside the card. */
+  .gallery {
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+  }
+  .gallery__item {
+    flex: 0 0 85%;
+    scroll-snap-align: center;
+  }
+  .gallery__item--phone img {
+    width: auto;
+    max-height: 420px;
+    margin-inline: auto;
+  }
+  /* With a script, the strip takes the height of the slide in view (main.js): the others hang from the top, cut. */
+  .gallery[data-fit] {
+    align-items: flex-start;
+    overflow-y: hidden;
+  }
+  /* The counter sits right under the strip: the card's gap, less one step. */
+  .gallery__count:not([hidden]) {
+    display: block;
+    margin-top: calc(var(--s1) - var(--s3));
+  }
   .trajectory__years span:nth-child(even) { display: none; }
   .cert { grid-template-columns: 1fr; }
 }
 
 /* ---------- Motion ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .gallery[data-fit] { transition: height 0.25s ease; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

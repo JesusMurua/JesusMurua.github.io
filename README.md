@@ -15,8 +15,8 @@ the files that tell search engines about them, are **generated** from `src/` by 
 | `src/site.json` | The one place the site's address is written, with the analytics token, the Search Console file name, the person (for search results) and the LinkedIn and GitHub links. Moving the site to another address is this file's `url` and a build. |
 | `src/language.js` | Keeps the visitor's language: inlined into both pages by the build. |
 | `index.html`, `es/index.html`, `robots.txt`, `sitemap.xml` | **Generated. Do not edit:** the next build overwrites them, and the check is red while they differ from what the build renders. |
-| `styles.css`, `main.js` | Served as they are. `main.js` keeps the timeline and copyright years current. |
-| `favicon.svg`, `assets/` | Logo, favicons, social preview image, the Fino icon and the certification issuers' logos (`assets/logos/`). |
+| `styles.css`, `main.js` | Served as they are. `main.js` keeps the timeline and copyright years current, and swaps an image with `data-animated-src` from its still to its animation once a visitor who allows motion scrolls to it. |
+| `favicon.svg`, `assets/` | Logo, favicons, social preview image, the Fino icon, the Fino card's screens (`assets/fino/`, copied from Fino's landing page and the GitHub profile, never linked to them) and the certification issuers' logos (`assets/logos/`). |
 | `google4773cba5e3b5e824.html` | Google Search Console's ownership file. Served as it is; the build never touches it. |
 | `.nojekyll` | Tells GitHub Pages to skip Jekyll and serve files directly |
 
@@ -24,14 +24,16 @@ the files that tell search engines about them, are **generated** from `src/` by 
 
 Every element whose text changes with the language carries `data-i18n="key"` in `src/index.html` and holds only
 text; `src/es.json` has the Spanish for the same key. A tag whose `content` attribute changes (the description and the
-social preview) carries `data-i18n-content="key"`. After editing, from `tools/`:
+social preview) carries `data-i18n-content="key"`, and an image whose `alt` changes (the screens in the Fino card)
+carries `data-i18n-alt="key"` next to its English `alt`. After editing, from `tools/`:
 
 ```bash
 node build.mjs
 ```
 
 The build refuses, naming the reason, when the two languages do not have the same keys, when a `data-i18n` element
-holds markup, or when the markup uses a `{{value}}` it does not know.
+holds markup, when a `data-i18n-content` or `data-i18n-alt` sits on a tag without exactly one `content` or `alt`, when
+a translated `alt` is empty, or when the markup uses a `{{value}}` it does not know.
 
 A first visit to `/` from a browser that lists Spanish goes to `/es/`; the ES / EN links remember the choice. `/es/`
 never sends anyone back.
