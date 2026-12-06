@@ -12,11 +12,11 @@ the files that tell search engines about them, are **generated** from `src/` by 
 | --- | --- |
 | `src/index.html` | The markup, with the English copy. **Edit the English here.** |
 | `src/es.json` | The Spanish copy, by key. **Edit the Spanish here.** |
-| `src/site.json` | The one place the site's address is written, with the analytics token, the Search Console file name, the person (for search results) and the LinkedIn and GitHub links. Moving the site to another address is this file's `url` and a build. |
+| `src/site.json` | The one place the site's address is written, with the analytics token, the Search Console file name, the person (for search results: their name is also the site's name, in the home page's `WebSite` JSON-LD and in both pages' `og:site_name`) and the LinkedIn and GitHub links. Moving the site to another address is this file's `url` and a build. |
 | `src/language.js` | Keeps the visitor's language: inlined into both pages by the build. |
 | `index.html`, `es/index.html`, `robots.txt`, `sitemap.xml` | **Generated. Do not edit:** the next build overwrites them, and the check is red while they differ from what the build renders. |
 | `styles.css`, `main.js` | Served as they are. `main.js` keeps the timeline and copyright years current, and swaps an image with `data-animated-src` from its still to its animation once a visitor who allows motion scrolls to it. |
-| `favicon.svg`, `assets/` | Logo, favicons, social preview image, the Fino icon, the Fino card's screens (`assets/fino/`, copied from Fino's landing page and the GitHub profile, never linked to them) and the certification issuers' logos (`assets/logos/`). |
+| `favicon.svg`, `assets/` | Logo, favicons (`assets/favicon-96.png` is the one a search result can show: Google does not take SVG and wants a square side that is a multiple of 48; it is `favicon.svg` rendered at 96×96 by the Chromium in `tools/`, and the commit that added it has the command), social preview image, the Fino icon, the Fino card's screens (`assets/fino/`, copied from Fino's landing page and the GitHub profile, never linked to them) and the certification issuers' logos (`assets/logos/`). |
 | `google4773cba5e3b5e824.html` | Google Search Console's ownership file. Served as it is; the build never touches it. |
 | `.nojekyll` | Tells GitHub Pages to skip Jekyll and serve files directly |
 

@@ -101,11 +101,20 @@ function translate(template, dict) {
     .replace(CONTENT, (tag, key) => tag.replace(CONTENT_ATTR, () => ` content="${escapeAttr(dict[key])}"`));
 }
 
-/** The schema.org description of the page and its person, in the page's language. */
+/**
+ * The schema.org description of the page and its person, in the page's language. The English page, served at the
+ * site's address, also describes the site itself: search engines read a site's name only from its home page.
+ */
 function jsonLd(config, lang, pageUrl, dict) {
   const p = config.person;
-  const data = {
-    '@context': 'https://schema.org',
+  const website = {
+    '@type': 'WebSite',
+    '@id': `${config.url}#website`,
+    name: p.name,
+    alternateName: [p.alternateName, new URL(config.url).host],
+    url: config.url,
+  };
+  const profile = {
     '@type': 'ProfilePage',
     '@id': pageUrl,
     url: pageUrl,
@@ -122,6 +131,7 @@ function jsonLd(config, lang, pageUrl, dict) {
       sameAs: Object.values(config.links),
     },
   };
+  const data = { '@context': 'https://schema.org', '@graph': lang === 'en' ? [website, profile] : [profile] };
   return JSON.stringify(data, null, 2).replace(/</g, '\\u003c');
 }
 
@@ -153,6 +163,7 @@ function page(src, lang) {
     enUrl: urls.en,
     esUrl: urls.es,
     ogImage: `${config.url}assets/og.png`,
+    siteName: escapeAttr(config.person.name),
     jsonLd: jsonLd(config, lang, urls[lang], dict),
     languageScript: `\n${script.replace(/^/gm, '    ')}\n  `,
     linkedin: config.links.linkedin,

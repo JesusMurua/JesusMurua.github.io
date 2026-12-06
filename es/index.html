@@ -48,6 +48,7 @@
   </script>
 
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jesús Murúa">
   <meta property="og:url" content="https://jesusmurua.github.io/es/">
   <meta property="og:title" content="Jesús Murúa — Desarrollador Full-Stack Senior" data-i18n-content="metaTitle">
   <meta property="og:description" content="Construyo aplicaciones empresariales de punta a punta: el modelo de datos, la API y la interfaz." data-i18n-content="lead">
@@ -56,6 +57,7 @@
 
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="/assets/favicon-96.png" sizes="96x96" type="image/png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -66,29 +68,33 @@
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "ProfilePage",
-  "@id": "https://jesusmurua.github.io/es/",
-  "url": "https://jesusmurua.github.io/es/",
-  "name": "Jesús Murúa — Desarrollador Full-Stack Senior",
-  "inLanguage": "es",
-  "mainEntity": {
-    "@type": "Person",
-    "@id": "https://jesusmurua.github.io/#person",
-    "name": "Jesús Murúa",
-    "alternateName": "Jesus Murua",
-    "jobTitle": "Desarrollador Full-Stack Senior",
-    "url": "https://jesusmurua.github.io/",
-    "address": {
-      "@type": "PostalAddress",
-      "addressLocality": "Hermosillo",
-      "addressRegion": "Sonora",
-      "addressCountry": "MX"
-    },
-    "sameAs": [
-      "https://www.linkedin.com/in/jesus-murua/",
-      "https://github.com/JesusMurua"
-    ]
-  }
+  "@graph": [
+    {
+      "@type": "ProfilePage",
+      "@id": "https://jesusmurua.github.io/es/",
+      "url": "https://jesusmurua.github.io/es/",
+      "name": "Jesús Murúa — Desarrollador Full-Stack Senior",
+      "inLanguage": "es",
+      "mainEntity": {
+        "@type": "Person",
+        "@id": "https://jesusmurua.github.io/#person",
+        "name": "Jesús Murúa",
+        "alternateName": "Jesus Murua",
+        "jobTitle": "Desarrollador Full-Stack Senior",
+        "url": "https://jesusmurua.github.io/",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Hermosillo",
+          "addressRegion": "Sonora",
+          "addressCountry": "MX"
+        },
+        "sameAs": [
+          "https://www.linkedin.com/in/jesus-murua/",
+          "https://github.com/JesusMurua"
+        ]
+      }
+    }
+  ]
 }
   </script>
 </head>
