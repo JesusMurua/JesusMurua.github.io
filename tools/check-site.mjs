@@ -24,6 +24,14 @@
 //   h1-name                 each page has exactly one <h1>, and it contains «Jesús Murúa»
 //   json-ld-person          each page's JSON-LD parses, and its Person has the name, the site's address and exactly the
 //                           LinkedIn and GitHub links of site.json in sameAs
+//   site-name               the JSON-LD of / holds exactly one WebSite node, whose name is the person's name of site.json,
+//                           whose url is the site's address and whose alternateName holds the person's unaccented name of
+//                           site.json and the host of that address; /es/ holds no WebSite node (search engines read it
+//                           only on the home page); both pages carry og:site_name with that same name
+//   search-icon             each page declares at least one <link rel="icon"> to a PNG that answers 200 as image/png when
+//                           asked with Googlebot-Image's user agent, whose real dimensions (read from the file, not the
+//                           attribute) are square and a multiple of 48, and whose sizes says those same dimensions; and
+//                           every icon the page declares (icon and apple-touch-icon) answers 200
 //   es-raw-html             with JavaScript off, /es/ shows every Spanish string of src/es.json (an alt key's string as an
 //                           alt attribute) and not the English lead
 //   certification-links     each page links exactly 11 credentials inside #certifications, the same on both, and each
@@ -72,7 +80,11 @@
 // picks only at density 1, reads (2), (3) and (5) only at 1440 and the strip only by scrolling it with a script (not
 // with a finger), does not see a browser without IntersectionObserver or <dialog> (it keeps the still, and the link
 // opens the file), does not judge the viewer's look or a screen reader's reading of it, and finds the card by its
-// title, so a card renamed away from «Fino» reads as missing.
+// title, so a card renamed away from «Fino» reads as missing. site-name reads what the pages declare, not the name
+// Google decides to show (it may still pick another), and only JSON-LD in script tags, not microdata or RDFa.
+// search-icon reads only PNG icons (an ICO, GIF or JPEG icon Google would accept does not count), does not judge what
+// the icon draws or that it matches favicon.svg, sends Googlebot-Image's user agent but not from Google's addresses (a
+// server that answers Google by its IP is not seen), and does not read /favicon.ico, which no page declares.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -111,6 +123,10 @@ const STILL_CEILING = 100 * 1024;
 // It is the only file allowed past STILL_CEILING, and only as a data-animated-src that main.js loads once the image is
 // seen by a visitor who allows motion; a heavier file is another file, red until someone measures it and writes down why.
 const ANIMATED_CEILING = 1_414_952;
+// The agent Google's image crawler sends when it fetches the icon a search result shows.
+const GOOGLEBOT_IMAGE_UA = 'Googlebot-Image/1.0';
+// Google asks for a square icon and recommends a side that is a multiple of 48 px.
+const ICON_STEP = 48;
 
 const served = (p) => new URL(p.replace(/^\//, ''), BASE).href;
 const canonicalOf = (p) => new URL(p.replace(/^\//, ''), SITE).href;
@@ -125,14 +141,29 @@ async function get(url, headers = {}) {
   }
 }
 
-/** GET `url` as bytes; a network error is status 0 with no bytes. */
-async function getBytes(url) {
+/** GET `url` as bytes, with its content type; a network error is status 0 with no bytes. */
+async function getBytes(url, headers = {}) {
   try {
-    const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(30_000) });
-    return { status: res.status, bytes: Buffer.from(await res.arrayBuffer()) };
+    const res = await fetch(url, { redirect: 'follow', headers, signal: AbortSignal.timeout(30_000) });
+    return { status: res.status, type: res.headers.get('content-type') ?? '', bytes: Buffer.from(await res.arrayBuffer()) };
   } catch {
-    return { status: 0, bytes: Buffer.alloc(0) };
+    return { status: 0, type: '', bytes: Buffer.alloc(0) };
   }
+}
+
+/** The width and height a PNG's IHDR chunk declares, or null when `buf` is not a PNG. */
+function pngSize(buf) {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (buf.length < 24 || !buf.subarray(0, 8).equals(signature) || buf.toString('ascii', 12, 16) !== 'IHDR') return null;
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
+
+/** Every node with an @type in a parsed JSON-LD value, however deep: a @graph, a mainEntity, an array. */
+function ldNodes(value) {
+  if (Array.isArray(value)) return value.flatMap(ldNodes);
+  if (!value || typeof value !== 'object') return [];
+  const own = value['@type'] ? [value] : [];
+  return [...own, ...Object.values(value).flatMap(ldNodes)];
 }
 
 /** True when `buf` is an animated WebP: a RIFF/WEBP file whose VP8X chunk sets the animation flag. */
@@ -226,6 +257,16 @@ async function readPages() {
         description: attr('meta[name="description"]', 'content'),
         ogUrl: attr('meta[property="og:url"]', 'content'),
         ogImage: attr('meta[property="og:image"]', 'content'),
+        ogSiteNames: [...document.querySelectorAll('meta[property="og:site_name"]')].map((m) => m.getAttribute('content')),
+        // Every icon the page declares: rel="icon" (and "shortcut icon"), and apple-touch-icon.
+        icons: [...document.querySelectorAll('link[rel]')]
+          .filter((l) => l.getAttribute('rel').toLowerCase().split(/\s+/).some((t) => t === 'icon' || t === 'apple-touch-icon'))
+          .map((l) => ({
+            rel: l.getAttribute('rel').toLowerCase(),
+            href: new URL(l.getAttribute('href'), location.href).href,
+            sizes: l.getAttribute('sizes'),
+            type: l.getAttribute('type'),
+          })),
         h1: [...document.querySelectorAll('h1')].map((h) => h.textContent.replace(/\s+/g, ' ').trim()),
         jsonLd: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent),
         text: document.body.textContent.replace(/\s+/g, ' '),
@@ -330,9 +371,7 @@ async function checkBrowser() {
       let problem = r.jsonLd.length ? '' : 'no JSON-LD';
       for (const text of r.jsonLd) {
         try {
-          const data = JSON.parse(text);
-          const nodes = [data, data.mainEntity, ...(data['@graph'] ?? [])].filter(Boolean);
-          person = nodes.find((n) => n['@type'] === 'Person') ?? person;
+          person = ldNodes(JSON.parse(text)).find((n) => n['@type'] === 'Person') ?? person;
         } catch (e) {
           problem = `JSON-LD does not parse: ${e.message}`;
         }
@@ -344,6 +383,56 @@ async function checkBrowser() {
       record('json-ld-person', where, ok, problem || (person
         ? `Person «${person.name}» (${person.alternateName ?? 'no alternate'}), url ${person.url}, sameAs ${JSON.stringify(sameAs)}`
         : 'no Person'));
+    }
+
+    // site-name
+    {
+      const sites = [];
+      let parsed = true;
+      for (const text of r.jsonLd) {
+        try { sites.push(...ldNodes(JSON.parse(text)).filter((n) => n['@type'] === 'WebSite')); } catch { parsed = false; }
+      }
+      const problems = [];
+      if (!parsed) problems.push('JSON-LD does not parse');
+      if (p.path === '/') {
+        if (sites.length !== 1) problems.push(`${sites.length} WebSite node(s), want 1`);
+        const s = sites[0];
+        if (s) {
+          const alternates = [s.alternateName ?? []].flat();
+          const wantAlternates = [CONFIG.person.alternateName, new URL(SITE).host];
+          if (s.name !== NAME) problems.push(`WebSite name «${s.name}», want «${NAME}»`);
+          if (s.url !== SITE) problems.push(`WebSite url ${s.url}, want ${SITE}`);
+          for (const a of wantAlternates) if (!alternates.includes(a)) problems.push(`WebSite alternateName lacks «${a}»`);
+        }
+      } else if (sites.length) problems.push(`${sites.length} WebSite node(s) off the home page, want 0`);
+      if (r.ogSiteNames.length !== 1 || r.ogSiteNames[0] !== NAME) {
+        problems.push(`og:site_name ${r.ogSiteNames.length ? r.ogSiteNames.map((n) => `«${n}»`).join(' ') : 'missing'}, want «${NAME}»`);
+      }
+      record('site-name', where, problems.length === 0, problems.length ? problems.join('; ')
+        : `${sites.length ? `WebSite «${sites[0].name}» (${[sites[0].alternateName].flat().join(', ')}), ` : 'no WebSite, '}`
+          + `og:site_name «${r.ogSiteNames[0]}»`);
+    }
+
+    // search-icon
+    {
+      const answers = [];
+      for (const icon of r.icons) {
+        const f = await getBytes(icon.href, { 'user-agent': GOOGLEBOT_IMAGE_UA });
+        answers.push({ ...icon, status: f.status, served: f.type, size: pngSize(f.bytes) });
+      }
+      const short = (u) => new URL(u).pathname;
+      const describe = (a) => `${short(a.href)} HTTP ${a.status} ${a.served || '(no type)'}`
+        + `${a.size ? ` ${a.size.width}×${a.size.height}` : ''}, sizes=${a.sizes ?? 'none'}`;
+      const qualifies = (a) => a.rel.split(/\s+/).includes('icon') && a.status === 200 && a.served.startsWith('image/png')
+        && !!a.size && a.size.width === a.size.height && a.size.width % ICON_STEP === 0
+        && a.sizes === `${a.size.width}x${a.size.height}`;
+      const good = answers.filter(qualifies);
+      const broken = answers.filter((a) => a.status !== 200);
+      record('search-icon', where, good.length > 0 && broken.length === 0,
+        `${good.length ? `square PNG icon(s) a multiple of ${ICON_STEP}: ${good.map(describe).join(', ')}`
+          : `no rel="icon" PNG that is square, a multiple of ${ICON_STEP} and whose sizes says so, among: `
+            + `${answers.filter((a) => a.rel.split(/\s+/).includes('icon')).map(describe).join(', ') || 'none'}`}`
+        + `${broken.length ? `; not 200: ${broken.map(describe).join(', ')}` : ''}`);
     }
 
     // analytics-beacon
